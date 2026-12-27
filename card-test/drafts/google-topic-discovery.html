@@ -1,0 +1,22 @@
+<label for="s">Privacy: <b id="lv"></b></label>
+<input id="s" type="range" min="0" max="4" step="1" value="1">
+<svg viewBox="0 0 330 205" role="img" aria-labelledby="t"><g id="g"></g></svg>
+<p id="t" aria-live="polite"></p>
+<p class="note">Made-up counts and cutoffs. Bars show counts after noise is added.</p>
+<script>
+const K = [["running",90,-.5],["arch support",74,.6],["wedding guest",50,.4],["trail shoes",31,-.7],["one person’s detail",2,.9]];
+const names = ["low","medium","high","very high","extreme"], X = v => 122 + v*1.8;
+function draw() {
+  const i = +s.value, sd = 2 + i*3, cut = 12 + i*13; let kept = 0, h = "";
+  K.forEach(([n,c,z], r) => {
+    const v = Math.max(0, Math.round(c + z*sd)), ok = v > cut, y = 26 + r*36; kept += ok;
+    h += `<g><title>${n}: true count ${c}, after noise ${v}, ${ok ? "kept" : "dropped"}</title><rect x="0" y="${y-6}" width="330" height="34" fill="transparent"/>
+      <text x="0" y="${y+7}" class="ink">${n}</text><text x="0" y="${y+21}" class="dim">${ok ? "✓ kept" : "dropped"}</text>
+      <path d="M122 ${y}h${Math.max(0,v*1.8-4)}q4 0 4 4v10q0 4-4 4h-${Math.max(0,v*1.8-4)}z" class="${ok ? "yes" : "mute"}"/><text x="${Math.max(X(v),v<cut?0:X(cut))+6}" y="${y+14}" class="ink">${v}</text></g>`;
+  });
+  h += `<path d="M${X(cut)} 18V200" class="cut"/><text x="${X(cut)}" y="12" text-anchor="middle" class="ink">cutoff ${cut}</text>`;
+  g.innerHTML = h; lv.textContent = names[i];
+  t.innerHTML = `<b>${kept} of 5 keywords reach the LLM.</b> ` + (i < 2 ? "The detail that could identify someone is already gone." : "Stronger privacy means fewer, broader topics, but the ones left still make sense.");
+}
+s.oninput = draw; draw();
+</script>

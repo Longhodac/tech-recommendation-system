@@ -1,0 +1,12 @@
+{
+  "name": "tech-recommendation-system",
+  "owner": { "name": "Long HoDac" },
+  "metadata": { "description": "A swipe feed of short tech lessons that learns what you like." },
+  "plugins": [
+    {
+      "name": "did-you-know",
+      "source": "./feed",
+      "description": "A swipe feed of short tech lessons that learns what you like. Sets itself up and runs on your own computer."
+    }
+  ]
+}

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card test</title>
+<style>
+:root { color-scheme: light dark; --bg: light-dark(#f4f5f2, #161917); --card: light-dark(#fff, #1f2421);
+  --ink: light-dark(#1b211d, #e8ece8); --dim: light-dark(#5b655e, #9daaa1); --line: light-dark(#d8ddd8, #353d38);
+  --go: light-dark(#17694a, #6fcfa4); --bad: light-dark(#a83425, #f0907f); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 system-ui, sans-serif; }
+main { max-width: 640px; margin: 0 auto; padding: 16px 16px 48px; }
+header, nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+header { color: var(--dim); font-size: 15px; margin-bottom: 12px; }
+article { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+h1 { font-size: 25px; line-height: 1.25; margin: 6px 0 10px; text-wrap: balance; }
+h2 { font-size: 16px; margin: 22px 0 6px; }
+p { margin: 0 0 10px; } ol { padding-left: 24px; margin: 0; } li { margin-bottom: 14px; }
+.dim { color: var(--dim); font-size: 14px; } .warn { color: var(--bad); font-size: 14px; }
+a { color: var(--go); } summary { cursor: pointer; color: var(--go); font-size: 14px; padding: 4px 0; }
+blockquote { margin: 6px 0; padding: 10px 12px; background: var(--bg); border-radius: 8px; font-size: 15px;
+  white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow: auto; }
+iframe { display: block; width: 100%; height: 320px; border: 0; margin: 18px 0 4px; }
+.marks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0 8px; }
+button, textarea { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+button { min-height: 46px; padding: 8px 14px; cursor: pointer; } button:disabled { opacity: .4; cursor: default; }
+button[aria-pressed=true] { background: var(--go); border-color: var(--go); color: var(--card); }
+button[data-mark=wrong][aria-pressed=true] { background: var(--bad); border-color: var(--bad); }
+textarea { width: 100%; padding: 10px; min-height: 64px; margin-bottom: 10px; }
+:focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+<header><span id="place"></span><span id="score" role="status"></span></header>
+<article id="card" tabindex="-1">Loading cards…</article>
+<div class="marks" id="marks">
+<button data-mark="learned">I learned something</button><button data-mark="shallow">Shallow</button><button data-mark="wrong">Wrong</button>
+</div>
+<label class="dim" for="note">Note (optional): what was missing or wrong?</label>
+<textarea id="note"></textarea>
+<nav><button id="prev">Previous</button><span class="warn" id="error" role="alert"></span><button id="next">Next</button></nav>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let cards = [], marks = {}, at = 0, loading;
+const el = (tag, text, cls) => { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; };
+
+// Visuals are model-written code, so they run in a locked-down frame: no network, no access to this page.
+const FRAME = `<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+:root { color-scheme: light dark; --bg: light-dark(#fff, #1f2421); --ink: light-dark(#1b211d, #e8ece8); --dim: light-dark(#5b655e, #9daaa1);
+  --line: light-dark(#c3cac4, #4a544d); --go: light-dark(#17694a, #6fcfa4); --mute: light-dark(#a9b2ab, #5d6861); }
+* { box-sizing: border-box; } body { margin: 0; overflow: hidden; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
+#root { padding: 2px; overflow: hidden; } svg { display: block; width: 100%; max-width: 480px; margin: 10px auto; }
+text { font-size: 13px; fill: var(--ink); } text.dim { fill: var(--dim); font-size: 12px; } text.inv { fill: var(--bg); font-weight: 600; }
+p { margin: 0 0 6px; } .note { color: var(--dim); font-size: 13px; }
+.tabs { display: flex; gap: 8px; } button { flex: 1; min-height: 44px; font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+button[aria-pressed=true] { border-color: var(--go); box-shadow: inset 0 0 0 1px var(--go); font-weight: 600; }
+input[type=range] { width: 100%; height: 36px; accent-color: var(--go); } :focus-visible { outline: 3px solid var(--go); outline-offset: -3px; }
+.yes, .tip { fill: var(--go); } .no { fill: var(--bg); stroke: var(--mute); stroke-width: 1.5; stroke-dasharray: 4 3; } .mute { fill: var(--mute); } .dot { fill: var(--dim); }
+.on, .off, .path, .arrow, .cut { fill: none; stroke-width: 2; } .on, .arrow { stroke: var(--go); } .arrow { stroke-width: 3; } .off, .path { stroke: var(--mute); } .cut { stroke: var(--ink); stroke-width: 1.5; }
+.dash { stroke-dasharray: 5 4; }
+</style><div id="root">`;
+const TAIL = `</div><script>{ const send = () => parent.postMessage({ height: document.getElementById("root").offsetHeight }, "*"); send(); addEventListener("load", send); new ResizeObserver(send).observe(document.getElementById("root")); }<\/script>`;
+addEventListener("message", e => {
+  const f = document.querySelector("iframe");
+  if (f && e.source === f.contentWindow && e.data.height > 0) f.style.height = Math.min(e.data.height, 700) + "px";
+});
+
+function status() {
+  const all = Object.values(marks), n = m => all.filter(x => x.mark === m).length;
+  const done = n("learned") + n("shallow") + n("wrong");
+  let text = `${n("learned")} learned · ${n("shallow")} shallow · ${n("wrong")} wrong`;
+  if (cards.length >= 10 && done === cards.length) text += n("learned") >= 7 && !n("wrong") ? " · Passed" : " · Not passed";
+  $("score").textContent = text;
+  for (const b of $("marks").children) b.setAttribute("aria-pressed", marks[cards[at].id]?.mark === b.dataset.mark);
+}
+
+function show() {
+  const c = cards[at], box = $("card");
+  clearTimeout(loading);
+  $("place").textContent = `Card ${at + 1} of ${cards.length}`;
+  const link = el("a", "Open the source"); link.href = c.url; link.target = "_blank"; link.rel = "noopener";
+  const list = el("ol");
+  for (const s of c.steps) {
+    const li = el("li", s.text);
+    if (s.verified) {
+      const d = el("details"); d.append(el("summary", "Show evidence"));
+      d.append(el("p", `Quoted: “${s.quote}”`, "dim"), el("blockquote", s.evidence)); li.append(d);
+    } else li.append(el("div", "The quote given for this step isn’t in the article.", "warn"));
+    list.append(li);
+  }
+  box.replaceChildren(el("div", `${c.source} · ${c.date}`, "dim"), el("h1", c.headline), el("p", c.summary));
+  if (c.kind === "technical" && !c.mechanism_explained) box.append(el("p", "The source doesn’t fully explain how this works.", "warn"));
+  if (c.share_read < 1) box.append(el("p", `The model read the first ${Math.round(c.share_read * 100)}% of this long article.`, "warn"));
+  if (c.visual) {
+    const f = el("iframe"); f.title = "Interactive picture of how this works"; f.setAttribute("sandbox", "allow-scripts");
+    box.append(f);
+    // Loading right away can leave the frame blank when cards are flipped quickly.
+    loading = setTimeout(() => { f.srcdoc = FRAME + c.visual + TAIL; }, 150);
+  }
+  box.append(el("h2", c.kind === "technical" ? "How it works" : "What happened"), list,
+    el("h2", "Why it matters"), el("p", c.why_it_matters), el("h2", "Keep in mind"), el("p", c.caveat), link);
+  $("note").value = marks[c.id]?.note || "";
+  $("prev").disabled = at === 0; $("next").disabled = at === cards.length - 1;
+  status();
+}
+
+async function save(mark) {
+  const id = cards[at].id, note = $("note").value;
+  try {
+    const r = await fetch("/marks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, mark, note }) });
+    if (!r.ok) throw 0;
+    marks = await r.json(); $("error").textContent = "";
+  } catch { $("error").textContent = "Not saved. Is review.py running?"; }
+  status();
+}
+const go = step => { at += step; show(); scrollTo(0, 0); $("card").focus({ preventScroll: true }); };
+$("marks").onclick = e => { const m = e.target.dataset.mark; if (m) save(marks[cards[at].id]?.mark === m ? null : m); };
+$("note").onchange = () => save(marks[cards[at].id]?.mark ?? null);
+$("prev").onclick = () => go(-1);
+$("next").onclick = () => go(1);
+fetch("/data").then(r => r.json()).then(d => {
+  ({ cards, marks } = d);
+  if (cards.length) show(); else $("card").textContent = "No cards yet. Run generate_cards.py first.";
+}).catch(() => { $("card").textContent = "Couldn’t load the cards. Is review.py running?"; });
+</script>
+</body>
+</html>

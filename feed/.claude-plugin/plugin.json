@@ -1,0 +1,6 @@
+{
+  "name": "did-you-know",
+  "version": "0.1.0",
+  "description": "A swipe feed of short tech lessons that learns what you like. Sets itself up and runs on your own computer.",
+  "author": { "name": "Long HoDac" }
+}

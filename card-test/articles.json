@@ -1,0 +1,12 @@
+[
+  {"id": "lfm3-dflash2", "kind": "technical", "source": "Hugging Face (Liquid AI)", "date": "2026-12-21", "url": "https://huggingface.co/blog/LiquidAI/lfm3-dflash2"},
+  {"id": "smolswarm", "kind": "technical", "source": "Hugging Face", "date": "2026-12-17", "url": "https://huggingface.co/blog/smolswarm"},
+  {"id": "tokenizers-v1", "kind": "technical", "source": "Hugging Face", "date": "2026-12-16", "url": "https://huggingface.co/blog/tokenizers-v1-release"},
+  {"id": "openai-eim1", "kind": "technical", "source": "OpenAI", "date": "2026-12-23", "url": "https://openai.com/index/surprising-agent-behavior-in-eim1"},
+  {"id": "bair-population-serving", "kind": "technical", "source": "BAIR", "date": "2026-12-21", "url": "https://bair.berkeley.edu/blog/2026/12/21/population-serving/"},
+  {"id": "bair-fdfo", "kind": "technical", "source": "BAIR", "date": "2026-12-13", "url": "https://bair.berkeley.edu/blog/2026/12/13/fdfo/"},
+  {"id": "google-topic-discovery", "kind": "technical", "source": "Google Research", "date": "2026-12-22", "url": "https://research.google/blog/embedding-free-topic-discovery-in-google-shopping/"},
+  {"id": "arxiv-cdlm-solver", "kind": "technical", "source": "arXiv", "date": "2026-12-24", "url": "https://arxiv.org/html/2612.41338v1"},
+  {"id": "tc-palo-alto-terra", "kind": "industry", "source": "TechCrunch", "date": "2026-12-23", "url": "https://techcrunch.com/2026/12/23/palo-alto-networks-to-acquire-terra-security-to-tackle-ai-security-threats/"},
+  {"id": "tc-cloudflare", "kind": "industry", "source": "TechCrunch", "date": "2026-12-23", "url": "https://techcrunch.com/2026/12/23/cloudflare-reports-3000-jump-in-cyberattack-response-calls-in-december-as-ai-hacking-takes-off/"}
+]

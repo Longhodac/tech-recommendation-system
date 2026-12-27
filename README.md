@@ -1,117 +1,79 @@
-# Personalized Technology Recommendation System
+# Did you know
 
-**Project 1 of 3 · Long HoDac**
+A swipe feed of short tech facts that learns what you like. Each card has a picture and one "Did you know" question. When you like a card, Claude writes you a short illustrated lesson and up to three related cards.
 
-**User problem** — What should I read or learn next?
+It runs on your own computer and calls Claude through your own account. There is no server to sign up for.
 
-**Engineering focus** — Full-stack development, retrieval and ranking
+<img src="docs/feed.png" width="300" alt="A card asking why an agent that is right 95% of the time can still fail most jobs, with a bar chart and Like, Not for me and Why this buttons">
 
-**Status** — Planning. Nothing here is built yet.
+## Set it up with your own Claude
 
-Build a mobile web app you can open between classes to catch up on technology or learn a topic one swipe at a time. Each card answers one question, links to its source, and offers a way to practice or go deeper.
+You need [Python](https://www.python.org/downloads/) 3.9 or newer and a Claude account that can use Claude Code. The feed still works without Claude, but you only get the 40 cards that come with it.
 
-This project owns the app itself: the feed, article ingestion, the database and the main API.
+### 1. Install Claude Code and sign in
 
-## What the app feels like
+Follow the [install guide](https://code.claude.com/docs/en/setup), then run:
 
-- **Discover** shows recent releases, papers and engineering posts for topics you follow. Each card explains what changed, why it matters and when it was published.
-- **Learn** follows a topic you choose. Short explanations lead into quizzes. A wrong answer brings up a worked example and a chance to retry. A correct answer unlocks the next concept.
-- **Saved** keeps cards available offline and exports Markdown notes with source links to Obsidian.
+```
+claude auth login
+claude auth status
+```
 
-### Example session
+The second command should show `"loggedIn": true`. The app never sees your password. It runs the `claude` command, which uses the login saved on your computer.
 
-You follow machine learning and select “Learn how recommendations work.” The first card asks why a feed needs two models.
+### 2. Start the feed
 
-> **Why retrieve first and rank second?**
->
-> Imagine a library with 10,000 articles. A fast search finds 100 promising articles. A more expensive model can now compare just those 100 using details like your reading history and the article’s difficulty.
->
-> **Quick check** — If the search misses the best article, can the ranker put it first?
->
-> **Answer** — No. The ranker only sees the shortlist. That’s why we measure retrieval and ranking separately.
->
-> [Read about multi-stage recommendations at Instagram](https://engineering.fb.com/2023/08/09/ml-applications/scaling-instagram-explore-recommendations-system/)
+You can do this from a terminal or from inside Claude Code.
 
-If you miss the question, the app shows a smaller example with five articles. If you get it right, the next card introduces Recall@10. A later quiz checks what you remember.
+From a terminal:
 
-## Shared foundations
+```
+git clone https://github.com/Longhodac/tech-recommendation-system.git
+cd tech-recommendation-system/feed
+python start.py
+```
 
-**Shared ingestion.** Start with two feeds you already read. Store the canonical URL, title, publication time, fetch time, topic, content hash and permitted excerpts. Use Hacker News for discovery and link back to primary sources. Skip unchanged documents, retain source versions and invalidate generated cards when their evidence changes.
+On a Mac or Linux, use `python3` if `python` isn't found. The script downloads numpy if you don't have it, checks your Claude login and opens http://127.0.0.1:8330. Press Ctrl+C to stop it.
 
-**The critical path.** The feed returns prepared cards immediately. A background worker generates likely next lessons. Only an uncached question needs live inference. If the GPU is offline, saved cards, source links and prepared quizzes still work.
+From Claude Code, install it as a plugin:
 
-**Stack** — Next.js App Router, React, TypeScript, Tailwind CSS, TanStack Query, FastAPI, PostgreSQL, PyTorch, FAISS and XGBoost.
+```
+claude plugin marketplace add Longhodac/tech-recommendation-system
+claude plugin install did-you-know@tech-recommendation-system
+```
 
-## Build
+Open Claude Code and type `/did-you-know:start`. The feed stops when you close that session.
 
-1. Create a mobile-first progressive web app with one card per screen. Use CSS Scroll Snap for swiping, Intersection Observer for visible time and TanStack Query for cursor pagination and prefetching.
-2. Ask new users for topics and experience level. Start with topic matching, freshness and a penalty for repeated stories. Keep a small number of slots for exploring unfamiliar topics.
-3. Record impressions, skips, saves, source opens and quiz attempts. Log the displayed position and model version. Treat reading time as an ambiguous signal. A long pause can mean confusion.
-4. Train a PyTorch two-tower model with contrastive learning. One tower encodes user interests and recent activity. The other encodes each article. Index article embeddings in FAISS to retrieve candidates.
-5. Rerank candidates with XGBoost using topic affinity, freshness, difficulty and past interactions. Update the user profile after each interaction and retrain periodically.
-6. Cache saved cards in IndexedDB and the app shell with a service worker. Test swiping, offline reading and reconnects with Playwright.
+### 3. Check that Claude is connected
 
-## Evaluate
+Like a card, then tap "See lesson". The lesson usually takes 20 to 30 seconds. If Claude isn't signed in, the app shows the error there with a "Try again" button.
 
-Compare against a newest-first feed filtered by followed topics. Split interactions chronologically so training cannot use future behavior. If the app has little traffic, use [MIND](https://msnews.github.io/) as a separate news recommendation benchmark. Report its results separately from real app usage.
+To use it on your phone, follow the [phone steps](feed/README.md#use-it-on-your-phone).
 
-| Metric | What it tells you |
+## What it uses from your Claude plan
+
+Swiping makes no Claude calls. A like makes two, one to write the lesson and one to check its facts. The app also makes two calls to order 12 more cards when fewer than 15 new ones are left.
+
+It stops at about 25 calls a day and keeps 10 of them for your likes. To change that, edit `DAILY_CALLS` in `feed/server.py`. If you signed in with an API account instead of a subscription, these calls cost money.
+
+## What it learns
+
+The app turns each reaction into a number, such as +1 for a like and -1 for "Not for me". A small model uses those numbers to pick your next cards. "Why this?" on a card shows how it was chosen, and "Your taste" shows everything the model has learned.
+
+[feed/README.md](feed/README.md) explains the model and compares it with simpler ones on simulated users.
+
+Your history stays in `.did-you-know` in your home folder. The app sends Claude the text of cards you like, and the text of existing cards so it doesn't repeat them.
+
+## Known limits
+
+- Claude writes from memory. A second Claude call rejects cards it finds wrong, but some errors get through. In one batch, 2 of the 10 cards that passed still made unsupported claims.
+- Each copy of the app is for one person. It has no accounts or password, so don't put it on the public internet.
+- I have only tested it on Windows.
+
+## What's in this repository
+
+| Folder or file | What it is |
 | --- | --- |
-| Recall@10 | How many relevant items appear in the first ten candidates? |
-| NDCG@10 | Do the most useful items appear near the top of the final feed? |
-| Topic and source diversity | Is the feed repeating the same subjects or publishers? |
-| Delayed quiz accuracy | Do users remember concepts when tested again later? |
-
-**Demo milestone** — Show two profiles receiving different feeds from the same articles. Save a topic, refresh the feed and explain why the rankings changed.
-
-## How it connects to the other projects
-
-- [Project 2: Fine-Tuned LLM for Adaptive Learning](https://github.com/Longhodac/adaptive-learning-llm)
-- [Project 3: GPU-Accelerated LLM Inference Engine](https://github.com/Longhodac/llm-inference-engine)
-
-~~~text
-Official docs, GitHub releases, arXiv, blogs and RSS
-                      |
-          Ingest, deduplicate and version
-                      |
-           PostgreSQL + source passages
-                /                 \
-        Project 1              Project 2
-     Retrieve and rank       Train lesson model
-             |                     |
-             |                 Project 3
-             |              Serve lesson model
-             |                     |
-             +---- FastAPI + cached cards
-                         |
-                 Next.js mobile app
-                         |
-              Saves, skips, quiz results
-                         |
-              Ranking and difficulty updates
-~~~
-
-**Needs** — Generated lessons from Project 2, served through Project 3.
-
-**Provides** — Source passages and quiz results for Project 2. The ranked shortlist for Project 3, which uses it to decide which lessons to prepare.
-
-**Starting on its own** — Use hand-written cards and quizzes. Nothing here needs a GPU model to be running.
-
-## API
-
-| Endpoint | Responsibility |
-| --- | --- |
-| GET /feed?mode=discover&cursor=… | Return ranked cards, source links and the next cursor |
-| POST /events | Record impressions and feedback with an event ID to prevent duplicates |
-| POST /quiz/attempts | Grade an answer and select a follow-up |
-
-## Build order
-
-- [ ] **First weekend** — Hand-write 10 sourced cards on one topic. Build the swipe feed, save button and a quiz. Open it on your phone and use it for a day.
-- [ ] **Working product** — Connect FastAPI and PostgreSQL, add two feeds, record feedback and support offline saves.
-- [ ] **Personalization** — Ship the topic-based baseline. Build the offline evaluation set before training the two-tower model and ranker.
-- [ ] **Portfolio** — Record one end-to-end demo. Publish a reproducible benchmark, limitations and one experiment that failed for each project.
-
-## Budget
-
-Start locally with a single API and PostgreSQL. Use prepared cards while developing the UI. Run training and GPU benchmarks in short sessions on available hardware or an approved university GPU allocation. Hosted notebooks may have usage limits. Continuous GPU hosting is optional and may cost money.
+| `feed/` | The app |
+| `card-test/` | An experiment that turns real articles into cards with quotes you can check |
+| `PLAN.md` | Where the project is heading, including parts that aren't built |

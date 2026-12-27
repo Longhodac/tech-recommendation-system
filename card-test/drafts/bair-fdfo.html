@@ -1,0 +1,23 @@
+<div class="tabs"><button data-v="back" aria-pressed="false">Backpropagate</button><button data-v="copy" aria-pressed="true">Copy (FDFO)</button></div>
+<svg viewBox="0 0 330 205" role="img" aria-label="Two image paths from the same noise, with a correction arrow at each step">
+<defs><marker id="a" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L8 4L0 8z" class="tip"/></marker></defs>
+<path d="M30 120C110 118 180 130 262 158" class="path"/><path d="M30 120C110 112 180 82 262 52" class="path dash"/>
+<circle cx="30" cy="120" r="7" class="dot"/><text x="6" y="146" class="ink">Same</text><text x="6" y="160" class="ink">noise</text>
+<circle cx="262" cy="158" r="8" class="dot"/><text x="276" y="156" class="ink">Image A</text><text x="276" y="171" class="dim">score 0.3</text>
+<circle cx="262" cy="52" r="8" class="dot"/><text x="276" y="50" class="ink">Image B</text><text x="276" y="65" class="dim">score 0.8</text>
+<g id="g"></g></svg>
+<p id="t" aria-live="polite"></p>
+<p class="note">Simplified sketch of the updates to image A’s path, not data from the paper.</p>
+<script>
+const P = [[82,119],[127,123],[172,130],[217,142],[262,150]];
+const V = {copy: P.map(() => [0,-40]), back: [[9,3],[26,14],[-30,-44],[14,-54],[0,-40]]};
+const say = {copy: "<b>Every step gets the same push toward B.</b> It isn’t exact, but it’s clean, so the model learns from every step.",
+  back: "<b>The push gets twisted on the way back.</b> By the early steps it is too big, too small or pointing the wrong way."};
+function draw(v) {
+  g.innerHTML = P.map(([x,y],i) => `<path d="M${x} ${y}l${V[v][i][0]} ${V[v][i][1]}" class="arrow" marker-end="url(#a)"/>`).join("");
+  t.innerHTML = say[v];
+  document.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === v));
+}
+document.querySelector(".tabs").onclick = e => e.target.dataset.v && draw(e.target.dataset.v);
+draw("copy");
+</script>

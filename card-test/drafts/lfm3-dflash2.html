@@ -1,0 +1,27 @@
+<div class="tabs"><button data-v="line" aria-pressed="false">One line of guesses</button><button data-v="tree" aria-pressed="true">Tree of guesses</button></div>
+<svg viewBox="0 0 330 190" role="img" aria-label="Draft tokens after the words The weather is, showing which the big model accepts"><g id="g"></g></svg>
+<p id="t" aria-live="polite"></p>
+<p class="note">Made-up example. Real drafts are much bigger.</p>
+<script>
+// name: [column, row, parent, accepted by the big model]
+const T = {very:[0,0,null,0], hot:[1,0,"very",0], today:[2,0,"hot",0], quite:[0,1.5,null,1], mild:[1,1,"quite",0], cold:[1,2,"quite",1], outside:[2,2,"cold",0]};
+const X = c => 78 + c*88, Y = r => 34 + r*54;
+function draw(v) {
+  const names = Object.keys(T).filter(n => v === "tree" || T[n][1] === 0);
+  let h = `<text x="2" y="${v === "tree" ? 92 : 38}" class="ink">The</text><text x="2" y="${v === "tree" ? 107 : 53}" class="ink">weather</text><text x="2" y="${v === "tree" ? 122 : 68}" class="ink">is</text>`;
+  for (const n of names) {
+    const [c, r, p, ok] = T[n], y = Y(r), px = p ? X(T[p][0]) + 66 : 56, py = p ? Y(T[p][1]) : (v === "tree" ? 103 : 34);
+    h += `<path d="M${px} ${py}C${px+12} ${py} ${X(c)-12} ${y} ${X(c)} ${y}" class="${ok ? "on" : "off"}"/>`;
+  }
+  for (const n of names) {
+    const [c, r, , ok] = T[n];
+    h += `<rect x="${X(c)}" y="${Y(r)-16}" width="66" height="32" rx="8" class="${ok ? "yes" : "no"}"/><text x="${X(c)+33}" y="${Y(r)+5}" text-anchor="middle" class="${ok ? "inv" : "ink"}">${ok ? "✓ " : ""}${n}</text>`;
+  }
+  g.innerHTML = h;
+  t.innerHTML = v === "tree" ? "<b>Keeps 2 tokens from one pass.</b> The big model rejects “very” but finds “quite cold” on another branch."
+    : "<b>Keeps 0 guesses.</b> The big model wanted “quite”, so “very” and everything after it is thrown away.";
+  document.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === v));
+}
+document.querySelector(".tabs").onclick = e => e.target.dataset.v && draw(e.target.dataset.v);
+draw("tree");
+</script>

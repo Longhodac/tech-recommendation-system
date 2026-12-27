@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Did you know</title>
+<meta name="theme-color" content="#101112">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Did you know">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<style>
+:root { color-scheme: dark; --page: #101112; --ink: oklch(0.97 0.01 90); --dim: #b3b6b9; --panel: #1d1f21; --chip: #2a2d30; --h: 250; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 17px/1.45 system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+h1, h2, h3, p { margin: 0; }
+.dim { color: var(--dim); font-size: 14px; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 0 8px calc(104px + env(safe-area-inset-bottom)); }
+#page { padding-left: 16px; padding-right: 16px; padding-top: calc(24px + env(safe-area-inset-top)); }
+#page > h1 { font-size: 28px; line-height: 1.2; margin-bottom: 8px; }
+#page > .grid { margin: 16px -8px 0; }
+
+/* Topics */
+#home { display: flex; flex-direction: column; height: 100dvh; max-width: 480px; margin: 0 auto; }
+#topics { flex: none; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: calc(4px + env(safe-area-inset-top)) 8px 4px; }
+#topics button { flex: none; min-height: 44px; padding: 0 12px; font-size: 15px; font-weight: 600; color: var(--dim); }
+#topics [aria-pressed=true] { color: var(--ink); box-shadow: inset 0 -3px var(--ink); }
+
+/* The scrolling feed: one card per screen */
+.feed { flex: 1; min-height: 0; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; }
+.slide { height: 100%; scroll-snap-align: start; scroll-snap-stop: always; padding: 4px 8px calc(88px + env(safe-area-inset-bottom)); }
+.full { position: relative; display: flex; flex-direction: column; height: 100%; padding: 16px; border-radius: 32px; background: var(--bg); color: var(--fg); overflow: hidden; will-change: transform; }
+.full .top { flex: 1 1 0; min-height: 80px; width: 100%; display: grid; place-content: center; grid-template-columns: min(100%, 300px); }
+.full .text { flex: none; display: flex; flex-direction: column; justify-content: flex-end; min-height: 236px; padding-right: 72px; }
+.full .meta { font-size: 13px; opacity: .85; } .full h1 { font-size: 23px; line-height: 1.2; font-weight: 700; text-wrap: balance; overflow-wrap: anywhere; margin-top: 4px; } .full .answer { margin-top: 8px; font-size: 15px; line-height: 1.4; }
+.full .pill { align-self: flex-start; margin-top: 14px; background: var(--fg); color: var(--bg); }
+.rail { position: absolute; right: 8px; bottom: 16px; width: 68px; display: grid; gap: 12px; }
+.rail button { display: grid; justify-items: center; gap: 3px; font-size: 12px; line-height: 1.2; font-weight: 600; }
+.rail svg { width: 48px; height: 48px; padding: 11px; border-radius: 50%; background: var(--soft); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rail [aria-pressed=true] svg { background: var(--fg); color: var(--bg); } .rail .like[aria-pressed=true] svg { fill: currentColor; }
+
+/* Motion. The card follows your finger (see glide), then its picture springs into place when it lands. */
+@media (prefers-reduced-motion: no-preference) {
+  .slide { --spring: cubic-bezier(.3, 1.6, .5, 1); }
+  .slide .part { transition: transform .5s var(--spring) calc(var(--i) * 60ms), opacity .25s calc(var(--i) * 60ms); }
+  .slide:not(.on) .part { transform: scale(.82); opacity: .25; }
+  .slide .bars .part i { transform-origin: left; transition: transform .7s cubic-bezier(.2, .9, .3, 1) calc(var(--i) * 90ms + 80ms); } .slide:not(.on) .bars .part i { transform: scaleX(0); }
+  .rail svg, .full .pill { transition: transform .3s var(--spring), background .15s; } .rail button:active svg, .full .pill:active { transform: scale(.88); }
+  .rail .like[aria-pressed=true] svg { animation: beat .45s var(--spring); } @keyframes beat { 0% { transform: scale(.6); } 60% { transform: scale(1.18); } }
+  .full .answer:not([hidden]) { animation: rise .35s cubic-bezier(.2, .9, .3, 1); } @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+}
+.slide.end { justify-content: center; align-items: center; text-align: center; gap: 16px; padding-left: 32px; padding-right: 32px; }
+
+/* Pins, for Liked and "More like this" */
+.grid { display: flex; gap: 8px; align-items: flex-start; }
+.col { flex: 1 1 0; min-width: 0; display: grid; gap: 14px; }
+.pin { position: relative; min-width: 0; }
+.pin .open { display: block; width: 100%; text-align: left; border-radius: 16px; }
+.pin .hook { padding: 8px 30px 0 6px; font-size: 14px; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; }
+.pin .tag { padding: 2px 6px 0; font-size: 12px; color: var(--dim); }
+.pin .more { position: absolute; right: -4px; top: var(--cover); width: 44px; height: 44px; }
+.pin .more svg { width: 18px; height: 18px; fill: currentColor; vertical-align: middle; }
+.cover { display: grid; align-content: center; border-radius: 16px; padding: 18px 12px; min-height: 128px; background: var(--bg); color: var(--fg); overflow: hidden; }
+.tone0 { --bg: oklch(0.36 0.09 var(--h)); --fg: oklch(0.97 0.015 var(--h)); --soft: oklch(0.47 0.09 var(--h)); --mark: oklch(0.84 0.12 var(--h)); --on: oklch(0.24 0.06 var(--h)); }
+.tone1 { --bg: oklch(0.9 0.055 var(--h)); --fg: oklch(0.27 0.07 var(--h)); --soft: oklch(0.82 0.075 var(--h)); --mark: oklch(0.5 0.14 var(--h)); --on: oklch(0.98 0.01 var(--h)); }
+.tone2 { --bg: oklch(0.76 0.11 var(--h)); --fg: oklch(0.22 0.05 var(--h)); --soft: oklch(0.85 0.075 var(--h)); --mark: oklch(0.34 0.1 var(--h)); --on: oklch(0.98 0.01 var(--h)); }
+
+/* Pictures. Sizes follow the width of the box they are drawn in. */
+.vis { container-type: inline-size; min-width: 0; } .vis > * { font-size: clamp(12px, 7.6cqi, 19px); line-height: 1.25; overflow-wrap: anywhere; }
+.flow { display: grid; justify-items: center; gap: .3em; text-align: center; }
+.flow b { width: 100%; max-width: 15em; padding: .55em .5em; border-radius: .7em; background: var(--soft); font-weight: 600; } .flow b:last-of-type { background: var(--mark); color: var(--on); }
+.flow i, .funnel i { font-style: normal; line-height: 1; } .flow .loop { margin-top: .3em; font-weight: 600; }
+.bars { display: grid; gap: .7em; } .bars div { display: flex; justify-content: space-between; gap: .5em; } .bars span:last-child { font-weight: 700; text-align: right; }
+.bars i { display: block; height: .9em; margin-top: .25em; min-width: 3px; border-radius: 0 4px 4px 0; background: var(--mark); }
+.number { text-align: center; } .number b { display: block; font-size: 2.6em; line-height: 1.1; font-weight: 750; overflow-wrap: normal; } .number b.long { font-size: 1.75em; }
+.number span { display: block; margin-top: .3em; }
+.dots { text-align: center; } .dots div { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 3px; max-width: 13em; margin: 0 auto .7em; }
+.dots i { aspect-ratio: 1; border-radius: 50%; border: 1.5px solid var(--mark); } .dots i.on { background: var(--mark); }
+.words { text-align: center; } .words div { display: flex; flex-wrap: wrap; justify-content: center; gap: .35em; margin-bottom: .7em; }
+.words b { padding: .3em .55em; border-radius: .5em; font-weight: 600; border: 1.5px solid var(--mark); } .words b.strong { background: var(--mark); color: var(--on); } .words b.mid { background: var(--soft); } .words b.weak { border-color: transparent; }
+.funnel { display: grid; justify-items: center; gap: .3em; text-align: center; } .funnel div { padding: .45em .4em; border-radius: .6em; background: var(--soft); min-width: min-content; } .funnel div:last-child { background: var(--mark); color: var(--on); }
+.funnel b { display: block; } .funnel span { font-size: .88em; }
+.split { display: grid; gap: 6px; } .split div { padding: .7em; border-radius: .7em; background: var(--soft); } .split div:last-child { background: var(--mark); color: var(--on); } .split b { display: block; font-size: 1.1em; }
+@container (min-width: 250px) { .split { grid-template-columns: 1fr 1fr; } }
+.timeline { display: grid; gap: .8em; } .timeline div { position: relative; padding-left: 1.3em; } .timeline b { display: block; }
+.timeline div::before { content: ""; position: absolute; left: 0; top: .3em; width: .7em; height: .7em; border-radius: 50%; background: var(--mark); }
+.timeline div:not(:last-child)::after { content: ""; position: absolute; left: calc(.35em - 1px); top: 1.2em; bottom: -.9em; width: 2px; background: var(--mark); }
+.line svg { display: block; width: 100%; height: auto; overflow: visible; } .line path { fill: none; stroke: var(--mark); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; } .line .axis { stroke: var(--fg); stroke-width: 1; opacity: .5; } .line circle { fill: var(--mark); }
+.line p { margin: 0 0 .4em; font-weight: 600; } .line p:last-child { margin: .4em 0 0; text-align: right; font-weight: 400; }
+.note { margin-top: 10px; font-size: 12px !important; text-align: center; opacity: .85; }
+.plain { font-size: 21px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+
+/* An open pin */
+dialog { border: 0; color: var(--ink); max-width: none; max-height: none; }
+dialog::backdrop { background: rgb(0 0 0 / .65); }
+#pin { width: min(100%, 560px); height: 100dvh; margin: 0 auto; padding: calc(8px + env(safe-area-inset-top)) 8px calc(40px + env(safe-area-inset-bottom)); background: var(--page); overflow-y: auto; overscroll-behavior: contain; }
+#pin:focus { outline: none; }
+#pin > .cover { border-radius: 28px; padding: 60px 24px 36px; min-height: 280px; } #pin > .cover .vis { width: 100%; max-width: 320px; margin: 0 auto; }
+#pin .back { position: sticky; z-index: 2; top: 8px; display: block; margin: 8px 0 -52px 8px; width: 44px; height: 44px; border-radius: 50%; background: rgb(0 0 0 / .6); color: #fff; }
+#pin .back svg { width: 22px; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.acts { display: flex; align-items: center; gap: 4px; padding: 10px 8px 0; clear: both; } .acts .pill { margin-left: auto; }
+.acts .plainb { min-height: 44px; padding: 0 12px; font-size: 15px; font-weight: 600; border-radius: 22px; } .acts [aria-pressed=true]:not(.pill) { background: var(--chip); }
+.pill { min-height: 46px; padding: 8px 20px; border-radius: 23px; background: var(--ink); color: #17181a; font-weight: 650; }
+.pill[aria-pressed=true] { background: var(--chip); color: var(--ink); }
+.body { padding: 14px 12px 0; } .body h1 { font-size: 25px; line-height: 1.2; font-weight: 700; text-wrap: balance; overflow-wrap: anywhere; } .body .meta { margin-bottom: 6px; } .body .answer { margin-top: 10px; }
+.lesson { margin-top: 28px; } .lesson h2, .related h2 { font-size: 21px; line-height: 1.25; }
+.step { margin-top: 14px; } .step .art { border-radius: 20px; padding: 18px; background: var(--bg); color: var(--fg); } .step .vis { max-width: 320px; margin: 0 auto; }
+.step > p { padding: 10px 4px 0; } .step > p b { margin-right: .35em; }
+.remember { margin-top: 20px; padding: 16px; border-radius: 16px; background: var(--panel); font-weight: 600; } .remember span { display: block; font-weight: 400; font-size: 14px; color: var(--dim); }
+.lesson .dim { margin-top: 12px; }
+.wait { margin-top: 14px; border-radius: 20px; padding: 44px 24px; text-align: center; background: var(--panel); }
+@media (prefers-reduced-motion: no-preference) { .wait span { animation: breathe 1.8s ease-in-out infinite; } @keyframes breathe { 50% { opacity: .5; } } }
+.related { margin-top: 36px; } .related h2 { padding: 0 12px 12px; }
+
+/* Bottom sheet */
+#sheet { width: min(480px, 100%); max-height: 86dvh; margin: auto auto 0; padding: 22px 24px calc(28px + env(safe-area-inset-bottom)); border-radius: 24px 24px 0 0; background: var(--panel); overflow-y: auto; }
+#sheet h2 { margin: 0 48px 8px 0; font-size: 22px; line-height: 1.25; } #sheet h3, #page h3 { margin: 22px 0 8px; font-size: 16px; } #sheet p { margin: 0 0 12px; }
+#sheet .choice { display: block; width: 100%; min-height: 50px; text-align: left; font-weight: 600; }
+.close { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; font-size: 26px; line-height: 1; }
+.bar { display: grid; grid-template-columns: 124px 1fr 74px; gap: 10px; align-items: center; font-size: 14px; min-height: 30px; }
+.track { position: relative; height: 12px; background: #303336; border-radius: 4px; }
+.track::after { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 1px; background: #8b8f93; }
+.track i { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: #6fb1f5; } .track i.neg { background: #f0a05e; }
+.bar span:last-child { color: var(--dim); font-size: 13px; }
+
+/* Bottom navigation */
+#nav { position: fixed; z-index: 4; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; padding: 4px; border-radius: 32px; background: var(--chip); box-shadow: 0 4px 20px rgb(0 0 0 / .5); }
+#nav button { display: grid; justify-items: center; gap: 1px; width: 84px; padding: 7px 0 6px; border-radius: 28px; font-size: 12px; line-height: 1.2; color: var(--dim); }
+#nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#nav [aria-current] { color: var(--ink); background: #42464a; }
+#count { position: fixed; z-index: 5; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 8px 16px; border-radius: 20px; background: var(--ink); color: #17181a; font-size: 14px; } #count:empty { display: none; }
+</style>
+</head>
+<body>
+<main id="home" aria-label="Did you know feed"><nav id="topics" aria-label="Topics"></nav></main>
+<main id="page" class="wrap" hidden></main>
+<nav id="nav" aria-label="Main"></nav>
+<div id="count" role="status"></div>
+<dialog id="pin" aria-label="Card" autofocus tabindex="-1"></dialog>
+<dialog id="sheet" aria-labelledby="title"></dialog>
+<script>
+const $ = id => document.getElementById(id), sheet = $("sheet"), pin = $("pin");
+const HUE = { llms: 285, training: 250, recsys: 350, vision: 320, hardware: 45, agents: 195, algorithms: 150, internet: 225, security: 20, stats: 85 };
+const TOPIC = { llms: "Language models", training: "Training AI", recsys: "Recommenders", vision: "Images and vision", hardware: "Chips and GPUs", agents: "AI agents", algorithms: "Algorithms", internet: "The internet", security: "Security", stats: "Statistics" };
+const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const ICON = { like: '<path d="M12 20s-7.500-4.600-7.500-10A4.300 4.300 0 0 1 12 7.200 4.300 4.300 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10z"/>', hide: '<circle cx="12" cy="12" r="8.500"/><path d="M6 6l12 12"/>', why: '<path d="M9 9.200a3 3 0 1 1 4.500 2.600c-1 .6-1.500 1.200-1.500 2.200"/><path d="M12 17.500v.01"/>' };
+const NAV = [["home", "Home", '<path d="M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z"/>'], ["liked", "Liked", '<path d="M12 20s-7.500-4.600-7.500-10A4.300 4.300 0 0 1 12 7.200 4.300 4.300 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10z"/>'], ["taste", "Your taste", '<path d="M5 20v-7M12 20V4M19 20v-11"/>']];
+const el = (tag, text, cls) => { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let tab = "home", queue = Promise.resolve();
+
+async function api(path, body) {
+  const r = await fetch(path, body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+// Requests run one after another, so the model always sees your reaction before choosing more cards.
+// If the connection drops, the same request is tried again until it gets through, so nothing you did is lost.
+const inOrder = job => queue = queue.then(async () => {
+  for (;;) {
+    try { await job(); $("count").textContent = ""; return; }
+    catch (e) {
+      if (!(e instanceof TypeError || e.message >= 500)) return console.warn("Request refused", e.message);
+      $("count").textContent = "Reconnecting…"; await sleep(2500);
+    }
+  }
+});
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+const newItem = d => ({ liked: false, opened: false, hidden: false, seconds: 0, ...d });
+const send = (item, done) => { const { view, liked, opened, hidden, seconds } = item; inOrder(() => api("/react", { view, liked, opened, hidden, seconds, done })); };
+
+/* ---------- Pictures: Claude supplies the words and numbers, this draws them ---------- */
+const DRAW = {
+  flow(v, box) { v.items.forEach((t, i) => { if (i) box.append(el("i", "↓")); box.append(el("b", t)); }); if (v.loop) box.append(el("span", "↻ and repeat", "loop")); },
+  bars(v, box) { const top = Math.max(...v.items.map(i => i.value)); for (const i of v.items) { const row = el("section"), names = el("div"), b = el("i"); names.append(el("span", i.label), el("span", i.show)); b.style.width = i.value / top * 100 + "%"; row.append(names, b); box.append(row); } },
+  number(v, box) { box.append(el("b", v.big, v.big.length > 5 ? "long" : ""), el("span", v.label)); },
+  dots(v, box) { const g = el("div"); g.style.setProperty("--n", Math.ceil(Math.sqrt(v.total))); for (let i = 0; i < v.total; i++) g.append(el("i", "", i < v.on ? "on" : "")); box.append(g, el("span", v.label)); },
+  words(v, box) { const g = el("div"); for (const i of v.items) g.append(el("b", i.text, i.strength >= .6 ? "strong" : i.strength >= .3 ? "mid" : "weak")); box.append(g, el("span", v.label)); },
+  funnel(v, box) { v.items.forEach((s, i) => { if (i) box.append(el("i", "↓")); const d = el("div"); d.style.width = 100 - i * 55 / Math.max(v.items.length - 1, 1) + "%"; d.append(el("b", s.show), el("span", s.label)); box.append(d); }); },
+  split(v, box) { for (const s of [v.left, v.right]) { const d = el("div"); d.append(el("b", s.title), el("span", s.text)); box.append(d); } },
+  timeline(v, box) { for (const s of v.items) { const d = el("div"); d.append(el("b", s.when), el("span", s.text)); box.append(d); } },
+  line(v, box) {
+    const low = Math.min(0, ...v.values), high = Math.max(0, ...v.values), n = v.values.length, y = a => 96 - (a - low) / (high - low) * 88;
+    const pts = v.values.map((a, i) => [4 + i * 192 / (n - 1), y(a)]), art = el("div");
+    art.innerHTML = `<svg viewBox="0 0 200 104" aria-hidden="true"><path class="axis" d="M4 4V96M4 ${y(0)}H196"/><path d="M${pts.map(p => p.join(" ")).join("L")}"/><circle cx="${pts[n - 1][0]}" cy="${pts[n - 1][1]}" r="4.500"/></svg>`;
+    box.append(el("p", "↑ " + v.y), art.firstChild, el("p", v.x + " →"));
+  } };
+function picture(v, fallback) {
+  const out = el("div", "", "vis");
+  if (!v || !DRAW[v.kind]) { if (fallback) out.append(el("p", fallback, "plain")); return out; }
+  const box = el("div", "", v.kind); DRAW[v.kind](v, box); out.append(box);
+  if (v.example || v.kind === "line" && v.example !== false) out.append(el("p", "Made-up example", "note"));
+  return out;
+}
+const color = (node, card, tone) => { node.classList.add("tone" + (tone ?? card.id % 3)); node.style.setProperty("--h", HUE[card.topic]); return node; };
+function cover(card) { const c = color(el("div", "", "cover"), card); c.append(picture(card.visual, "Did you know?")); return c; }
+
+/* ---------- Grids of pins ---------- */
+const columns = () => innerWidth >= 1000 ? 4 : innerWidth >= 640 ? 3 : 2;
+function layout(grid, list, n = columns()) { grid.replaceChildren(...Array.from({ length: n }, () => el("div", "", "col"))); list.forEach(i => place(grid, i)); }
+function place(grid, item) { const cols = [...grid.children]; cols.reduce((a, b) => b.offsetHeight < a.offsetHeight ? b : a).append(item.node); fit(item.node); }
+const fit = node => node.style.setProperty("--cover", node.querySelector(".cover").offsetHeight + 1 + "px");
+function makePin(item, tag) {
+  const node = el("article", "", "pin"), open = el("button", "", "open"), more = el("button", "", "more"), hook = el("p", item.card.hook[0].toUpperCase() + item.card.hook.slice(1), "hook");
+  open.append(cover(item.card), hook); if (tag || item.card.followup) open.append(el("p", tag || "Because of a card you liked", "tag"));
+  open.setAttribute("aria-label", "Did you know " + item.card.hook); open.onclick = () => openPin(item);
+  more.innerHTML = svg('<circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>'); more.setAttribute("aria-label", "Options for this card"); more.onclick = () => options(item);
+  node.append(open, more); item.node = node; node.item = item; return item;
+}
+let width = columns(); addEventListener("resize", () => { if (columns() !== width) { width = columns(); if (tab === "liked") openTab("liked"); } });
+
+/* ---------- The scrolling feed ---------- */
+// Each topic tab is its own feed. Feeds are never rebuilt: switching tabs hides one, and reopening the app restores it from the server.
+const feeds = new Map(); let feed;
+const watch = f => new IntersectionObserver(entries => { for (const e of entries) {
+  const to = f.items.findIndex(i => i.node === e.target);
+  if (e.isIntersecting && to >= 0 && to !== f.at && f === feed && tab === "home") arrive(f, to);
+} }, { root: f.node, threshold: .6 });
+const fitPicture = new ResizeObserver(list => { for (const { target } of list) {   // Shrink a tall picture so it always fits above the text.
+  const v = target.firstChild; if (target.clientHeight) v.style.transform = `scale(${Math.min(1, (target.clientHeight - 12) / v.offsetHeight)})`;
+} });
+// While you swipe, the leaving card sinks back and the picture and text of the next one drift in at different speeds.
+const still = matchMedia("(prefers-reduced-motion: reduce)"); let gliding = 0;
+function glide(f) {
+  gliding = 0; const h = f.node.clientHeight; if (!h || still.matches) return;
+  const near = Math.round(f.node.scrollTop / h);
+  for (let i = Math.max(0, near - 2); i <= near + 2 && i < f.items.length; i++) {
+    const card = f.items[i].node.firstChild, off = Math.max(-1, Math.min(1, i - f.node.scrollTop / h)), away = Math.abs(off);
+    if (!card?.classList.contains("full")) continue;
+    card.style.transform = away ? `translateY(${off < 0 ? -off * 12 : 0}%) scale(${1 - away * (off < 0 ? .14 : .05)})` : ""; card.style.opacity = off < 0 ? 1 - away * .6 : 1;
+    card.children[0].style.transform = `translateY(${off * 70}px)`; card.children[1].style.transform = `translateY(${off * 34}px)`;
+  }
+}
+
+function openFeed(topic) {
+  tick(); if (feed) feed.node.hidden = true;
+  const key = topic || ""; feed = feeds.get(key);
+  if (feed) { feed.node.hidden = false; settle(feed); since = performance.now(); return; }
+  const f = feed = { topic, items: [], at: 0, node: el("div", "", "feed") }; f.node.tabIndex = -1; f.node.addEventListener("scroll", () => { gliding ||= requestAnimationFrame(() => glide(f)); }, { passive: true }); f.watch = watch(f); feeds.set(key, f); $("home").append(f.node);
+  inOrder(async () => {
+    const d = await api("/feed", { topic }); if (f.items.length) return;
+    f.at = d.at; for (const c of d.cards) append(f, newItem(c));
+    if (f.items.length) { settle(f); land(f); }
+  });
+  inOrder(() => addNext(f));
+}
+function settle(f) { const n = f.items[f.at]?.node; if (n) { f.node.scrollTop = n.offsetTop - f.node.offsetTop; glide(f); } }
+function append(f, item) { item.slide = true; item.topic = f.topic; item.node = drawSlide(item, el("section", "", "slide")); f.items.push(item); f.node.append(item.node); f.watch.observe(item.node); }
+function land(f) {   // Tell the server where you are, so it can bring you back here.
+  const i = f.items[f.at]; since = performance.now(); i?.node.classList.add("on"); if (!i?.view) return;
+  i.shown = true; inOrder(() => api("/here", { view: i.view, card: i.card.id, served: i.served, why: i.why, topic: f.topic }));
+}
+function arrive(f, to) {
+  tick(); const left = f.items[f.at]; f.at = to; if (left?.view) send(left, true); land(f);
+  if (f.items.length - 1 - to < AHEAD) inOrder(() => addNext(f));
+}
+const AHEAD = 3;   // Cards kept ready below, so fast swipes never run out.
+async function addNext(f, rethink) {   // Top up the cards below. After a reaction, choose the ones you haven't seen again.
+  const old = rethink ? f.items.slice(f.at + 1).filter(i => i.view && !i.shown) : [], end = f.items.at(-1)?.end ? f.items.at(-1) : null;
+  const n = rethink ? old.length : AHEAD - (f.items.length - (end ? 1 : 0) - 1 - (end && f.at === f.items.length - 1 ? f.at - 1 : f.at)); if (n < 1) return;
+  const d = await api("/next", { n, topic: f.topic, drop: old.map(i => i.view), have: f.items.filter(i => i.card && !old.includes(i)).map(i => i.card.id) }), cards = [...d.cards];
+  for (const i of old) if (!i.shown && cards.length) {   // Reuse the page element: replacing it would cancel a swipe under way.
+    const { node } = i; delete i.related; delete i.lesson; Object.assign(i, newItem(cards.shift())); drawSlide(i, node);
+  }
+  if (cards.length) {
+    const onEnd = end && f.items[f.at] === end; if (end) { f.watch.unobserve(end.node); end.node.remove(); f.items.pop(); }
+    const fresh = !f.items.length; cards.forEach(c => append(f, newItem(c))); if (fresh || onEnd) land(f);
+  } else if (!rethink && !end && !d.cards.length) {
+    const node = el("section", "", "slide end"), b = el("button", "Check again", "pill"); b.onclick = () => inOrder(() => addNext(f));
+    node.append(el("h1", f.topic ? `That’s everything new on ${TOPIC[f.topic]}` : "You’re all caught up"), el("p", f.topic ? "Like one of these cards and Claude writes more." : "Claude is writing more. New cards appear here when they’re ready."), b);
+    f.items.push({ end: true, node }); f.node.append(node); f.watch.observe(node);
+  }
+}
+setInterval(() => { if (feed?.items[feed.at]?.end && tab === "home" && !document.hidden) { const f = feed; inOrder(() => addNext(f)); } }, 20000);
+const go = step => feed.items[feed.at + step]?.node.scrollIntoView({ behavior: calm() });
+
+function drawSlide(item, node) {
+  const c = item.card, full = color(el("div", "", "full"), c), top = el("button", "", "top"), text = el("div", "", "text"), rail = el("div", "", "rail"), art = picture(c.visual, "Did you know?");
+  top.append(art); top.setAttribute("aria-label", "Open this card"); top.onclick = () => openPin(item); fitPicture.observe(top);
+  const kind = c.visual?.kind, parts = !kind || kind === "line" || kind === "number" ? [art.firstChild] : [...art.firstChild.children]; parts.forEach((n, i) => { n.classList.add("part"); n.style.setProperty("--i", i); });
+  const answer = el("p", c.answer, "answer"), main = el("button", "", "pill"), press = {};
+  text.append(el("p", `${c.topic_label} · ${c.angle_label}${c.followup ? " · You liked one like it" : ""}`, "meta"), el("h1", "Did you know " + c.hook), answer, main);
+  for (const [kind, label] of [["like", "Like"], ["hide", "Not for me"], ["why", "Why this?"]]) { const b = press[kind] = el("button", "", kind); b.innerHTML = svg(ICON[kind]); b.append(el("span", label)); rail.append(b); }
+  item.paint = () => {
+    answer.hidden = !item.opened; main.textContent = item.liked ? "See lesson" : item.opened ? "More" : "Tell me";
+    press.like.setAttribute("aria-pressed", item.liked); press.hide.setAttribute("aria-pressed", item.hidden);
+  };
+  main.onclick = () => { if (item.opened) return openPin(item); item.opened = true; changed(item); };
+  press.like.onclick = () => { item.liked = !item.liked; if (item.liked) { item.hidden = false; item.opened = true; } changed(item); };
+  press.hide.onclick = () => { item.hidden = !item.hidden; if (item.hidden) item.liked = false; changed(item); if (item.hidden) inOrder(async () => { if (feed.items[feed.at] === item) go(1); }); };
+  press.why.onclick = () => openWhy(item);
+  item.paint(); full.append(top, text, rail); node.classList.remove("on"); node.replaceChildren(full); return node;
+}
+function changed(item) {   // Save a reaction, then rethink the card waiting below.
+  item.paint?.(); tick(); send(item, false);
+  if (item.slide) { const f = feeds.get(item.topic || ""); inOrder(() => addNext(f, true)); }
+}
+addEventListener("keydown", e => {
+  if (sheet.open || pin.open || tab !== "home" || !["ArrowDown", "ArrowUp"].includes(e.key)) return;
+  e.preventDefault(); go(e.key === "ArrowDown" ? 1 : -1);
+});
+addEventListener("resize", () => { if (feed && tab === "home") settle(feed); });
+
+function hide(item) { item.hidden = true; item.liked = false; if (item.slide) return changed(item); send(item, true); item.node?.remove(); }
+function options(item) {
+  const no = el("button", "Not for me", "choice"), why = el("button", "Why this card?", "choice");
+  no.onclick = () => { sheet.close(); hide(item); }; why.onclick = () => openWhy(item);
+  show("Options", no, why);
+}
+
+/* ---------- An open pin ---------- */
+const stack = []; let since = performance.now();
+// Time counts only toward the card you are looking at.
+const current = () => stack.at(-1) || (tab === "home" ? feed?.items[feed.at] : null);
+function tick() { const c = current(); if (c?.view && !document.hidden) c.seconds += (performance.now() - since) / 1000; since = performance.now(); }
+document.addEventListener("visibilitychange", () => { const c = current(); if (document.hidden && c?.view) { c.seconds += (performance.now() - since) / 1000; send(c, false); } since = performance.now(); });
+function openPin(item) {
+  tick(); if (stack.length) { stack.at(-1).scroll = pin.scrollTop; send(stack.at(-1), false); }
+  const first = !item.opened; item.opened = true; stack.push(item); history.pushState({ pin: stack.length }, ""); if (first) changed(item); drawPin(item); if (!pin.open) pin.showModal(); pin.scrollTop = 0;
+}
+function closePin() {
+  tick(); const item = stack.pop(); if (!item) return; send(item, !item.slide); item.paint?.();
+  const back = stack.at(-1); if (back) { drawPin(back); pin.scrollTop = back.scroll || 0; return; }
+  pin.close(); if (tab === "liked") openTab("liked"); else if (item.slide && item.hidden) go(1);
+}
+addEventListener("popstate", () => { if (sheet.open) sheet.close(); closePin(); });
+pin.addEventListener("cancel", e => { e.preventDefault(); history.back(); });
+
+function drawPin(item) {
+  const c = item.card, back = el("button", "", "back"), acts = el("div", "", "acts"), body = el("div", "", "body"), lesson = el("section", "", "lesson"), related = el("section", "", "related");
+  back.innerHTML = svg('<path d="M15 5l-7 7 7 7"/>'); back.setAttribute("aria-label", "Back"); back.onclick = () => history.back();
+  const no = el("button", "Not for me", "plainb"), why = el("button", "Why this?", "plainb"), like = el("button", "", "pill");
+  const paint = () => { like.textContent = item.liked ? "Liked" : "Like"; like.setAttribute("aria-pressed", item.liked); };
+  like.onclick = () => { item.liked = !item.liked; if (item.liked) item.hidden = false; paint(); changed(item); lesson.replaceChildren(); if (item.liked) follow(item, lesson, related); };
+  no.onclick = () => { hide(item); history.back(); }; why.onclick = () => openWhy(item);
+  acts.append(no, why, like); paint();
+  body.append(el("p", `${c.topic_label} · ${c.angle_label}`, "meta dim"), el("h1", "Did you know " + c.hook), el("p", c.answer, "answer"), lesson);
+  pin.replaceChildren(back, cover(c), acts, body, related);
+  if (item.liked) follow(item, lesson, related); showRelated(item, related);
+}
+async function showRelated(item, box, again) {
+  if (!item.related || again) { const old = (item.related || []).filter(r => !r.opened).map(r => r.view); let d; await inOrder(async () => { d = await api("/next", { n: 6, near: item.card.id, drop: old, have: stack.map(i => i.card.id) }); }); item.related = (d?.cards || []).map(newItem); }
+  if (!box.isConnected || !item.related.length) return;
+  const grid = el("div", "", "grid"); box.replaceChildren(el("h2", "More like this"), grid); layout(grid, item.related.filter(r => !r.hidden).map(r => makePin(r)), 2);
+}
+
+async function follow(item, box, related) {   // Wait for Claude's lesson on a liked card, then show it here.
+  if (item.lesson) return drawLesson(item.lesson, item.card, box);
+  const wait = el("div", "", "wait"); wait.append(el("span", "Claude is drawing your lesson…"), el("p", "Usually about 30 seconds. You can keep browsing.", "dim"));
+  for (let i = 0; i < 80 && box.isConnected && item.liked; i++) {
+    const d = await api("/lesson/" + item.card.id).catch(() => ({}));
+    if (!box.isConnected || !item.liked) return;
+    if (d.status === "ready") { item.lesson = d.lesson; drawLesson(d.lesson, item.card, box); if (i) showRelated(item, related, true); return; }
+    if (d.status === "failed") { const b = el("button", "Try again", "pill"); b.onclick = async () => { await api("/retry", {}).catch(() => {}); follow(item, box, related); }; b.style.marginTop = "14px"; const p = el("div", "", "wait"); p.append(el("p", d.error), b); return box.replaceChildren(p); }
+    if (!wait.isConnected) box.replaceChildren(wait);
+    await sleep(i ? 2500 : 700);
+  }
+}
+function drawLesson(l, card, box) {
+  const step = (p, i, name) => {
+    const s = el("div", "", "step"), t = el("p"), words = typeof p === "string" ? p : p.text;
+    if (p.visual) { const art = color(el("div", "", "art"), card, i % 3); art.append(picture(p.visual)); s.append(art); }
+    t.append(el("b", name), words); s.append(t); return s; };
+  const n = l.steps.length, last = [];
+  if (l.remember) { const r = el("div", "", "remember"); r.append(el("span", "Remember"), l.remember); last.push(r); }
+  box.replaceChildren(el("h2", l.title), ...l.steps.map((p, i) => step(p, i, i + 1 + ".")), step(l.example, n, "For example:"), ...last,
+    el("p", "Claude wrote this from memory, and a second Claude check found no mistakes. Neither used a source, so errors can still slip through.", "dim"));
+}
+
+/* ---------- Sheets and tabs ---------- */
+function show(title, ...parts) {
+  const h = el("h2", title), x = el("button", "×", "close"); h.id = "title"; x.setAttribute("aria-label", "Close"); x.onclick = () => sheet.close();
+  sheet.replaceChildren(x, h, ...parts); if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0;
+}
+sheet.onclick = e => { if (e.target === sheet) sheet.close(); };
+const signed = n => (n >= 0 ? "+" : "−") + Math.abs(n).toFixed(2);
+function bar(label, weight, note) {
+  const row = el("div", "", "bar"), track = el("span", "", "track"), i = el("i"), size = Math.min(Math.abs(weight), 1) * 50;
+  i.className = weight < 0 ? "neg" : ""; i.style.width = size + "%"; i.style[weight < 0 ? "right" : "left"] = "50%"; track.append(i);
+  row.append(el("span", label), track, el("span", note)); return row;
+}
+function openWhy({ why }) {
+  const guess = why.expected, sure = why.unsure > 0.45 ? "It’s mostly guessing." : why.unsure > 0.3 ? "It has some idea." : "It’s fairly sure.";
+  const text = why.learned_from === 0 ? "This is your first card, so it’s a random pick. React to it and the next one will be less random."
+    : why.rank === 1 ? "This was its best guess for you."
+    : `This wasn’t its top guess. At least ${why.rank - 1} of ${why.choices} cards scored higher, but it picked this one to learn more about you.`;
+  show("Why this card?", el("p", text), el("p", `Predicted reaction: ${signed(guess)}, where +1 is a like and −1 is “not for me”. ${sure}`), el("h3", "What counted"),
+    el("p", "These add up to the prediction.", "dim"), ...why.parts.map(p => bar(p.label, p.weight, signed(p.weight))), el("p", `Learned from ${why.learned_from} card${why.learned_from === 1 ? "" : "s"} so far.`, "dim"));
+}
+async function drawTaste() {
+  const d = await api("/brain"), parts = [];
+  const sure = u => u > 0.42 ? "guessing" : u > 0.3 ? "some idea" : "fairly sure";
+  for (const [group, title] of [["topic", "Topics"], ["angle", "Style"]])
+    parts.push(el("h3", title), ...d.weights.filter(w => w.group === group).sort((a, b) => b.weight - a.weight).map(w => bar(w.label, w.weight, sure(w.unsure))));
+  const out = [el("h1", "Your taste"), el("p", `Learned from ${d.learned_from} cards and ${d.likes} like${d.likes === 1 ? "" : "s"}. Bars to the right mean you like it more than average, and to the left, less.`), ...parts,
+    el("h3", "New cards"), el("p", `${d.unseen} new cards left. Claude has been asked for more ${d.calls_today} of ${d.daily_calls} times today.`)];
+  if (d.error) { const b = el("button", "Try again", "pill"); b.onclick = async () => { await api("/retry", {}); openTab("taste"); }; out.push(el("p", "Last problem: " + d.error), b); }
+  return [out];
+}
+async function drawLiked() {
+  const list = (await api("/liked")).map(d => makePin(newItem({ ...d, liked: true, opened: true }), d.ready ? "Lesson ready" : "Lesson not ready yet")), grid = el("div", "", "grid");
+  return [[el("h1", "Liked"), list.length ? grid : el("p", "Nothing yet. Like a card and Claude will draw a lesson on it.")], () => list.length && layout(grid, list)];
+}
+async function openTab(name) {
+  tick(); const again = tab === name; tab = name;
+  for (const b of $("nav").children) b.dataset.tab === name ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
+  $("home").hidden = name !== "home"; $("page").hidden = name === "home";
+  if (name === "home") { settle(feed); return; }
+  if (!again) { $("page").replaceChildren(); scrollTo(0, 0); }
+  try { await queue; const [parts, after] = await (name === "liked" ? drawLiked() : drawTaste()); if (tab !== name) return; $("page").replaceChildren(...parts); after?.(); }
+  catch { $("page").replaceChildren(el("h1", "Can’t connect"), el("p", "Check that your computer is awake and the feed is running.")); }
+}
+for (const [name, label, icon] of NAV) { const b = el("button"); b.dataset.tab = name; b.innerHTML = svg(icon); b.append(el("span", label)); b.onclick = () => openTab(name); $("nav").append(b); }
+$("nav").firstChild.setAttribute("aria-current", "page");
+for (const [key, label] of [[null, "For you"], ...Object.entries(TOPIC)]) {
+  const b = el("button", label); b.setAttribute("aria-pressed", !key);
+  b.onclick = () => { for (const o of $("topics").children) o.setAttribute("aria-pressed", o === b); b.scrollIntoView({ inline: "center", block: "nearest" }); if (feed.topic !== key) openFeed(key); };
+  $("topics").append(b);
+}
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});  // Only the offline page depends on it.
+if (history.state?.pin) history.replaceState(null, "");
+openFeed(null);
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{"headline": "Google finds shopping trends by sorting words, not clustering embeddings",
+ "summary": "Google Shopping now finds topics in search queries by having an LLM work directly on text. Skipping embeddings also makes it easier to guarantee privacy.",
+ "mechanism_explained": true,
+ "steps": [
+  {"text": "The usual method embeds each query, clusters the points and asks an LLM to name each cluster. Google found that squeezing a query into one point loses detail, and turning a cluster's centre back into words gives vague labels.", "quote": "Compressing rich, multifaceted text into a single point in vector space inherently discards relational subtleties.", "passage": 6},
+  {"text": "Here, an LLM first reduces each query to a few keywords or needs, and the system counts how often each one appears.", "quote": "The algorithm aggregates extracted semantic keywords into a discrete frequency histogram.", "passage": 13},
+  {"text": "Privacy is added to the counts. Each count gets random noise, and only keywords still above a cutoff survive. Common needs pass easily, while a detail that could identify one person is dropped.", "quote": "A privacy-safe threshold τ is applied: only keywords whose noisy count exceeds τ are retained.", "passage": 13},
+  {"text": "An LLM builds the topic tree from the surviving keywords only. Anything computed from private output stays private, so the tree is covered too, at no extra privacy cost.", "quote": "Because the synthesized topic taxonomy T is generated exclusively from the privacy-safe keyword set, the taxonomy schema itself is provably differentially private.", "passage": 15},
+  {"text": "Running an LLM on hundreds of millions of queries would be too slow and costly, so small distilled classifiers sort the queries into the finished tree.", "quote": "To classify queries with high efficiency, we train lightweight distilled classifiers to label the full query volume.", "passage": 21}],
+ "why_it_matters": "Where you add the noise matters. Noise on cluster centres can scramble every topic, while noise on counts mostly costs you the rare ones. And an LLM can design the categories once while a cheap model does the sorting.",
+ "caveat": "The post gives no accuracy numbers or side-by-side results, so the claim that this beats embedding methods rests on Google's word."}

@@ -1,0 +1,8 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {"name": "card-test", "runtimeExecutable": "python", "runtimeArgs": ["card-test/review.py"], "port": 8321},
+    {"name": "claude-cards", "runtimeExecutable": "python", "runtimeArgs": ["card-test/review.py", "claude"], "port": 8322},
+    {"name": "feed", "runtimeExecutable": "python", "runtimeArgs": ["feed/server.py"], "port": 8330}
+  ]
+}
